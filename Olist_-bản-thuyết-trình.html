@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Olist: bản thuyết trình</title>
+<meta name="claude:search" content="Trang kể chuyện dữ liệu bán hàng Olist 2016–2018 bằng 10.000 hạt sáng biến hình thành thiên hà, cột doanh thu tháng, vùng địa lý, phân khúc giá, đường đua giao hàng. Bấm mũi tên để chuyển cảnh, kéo để xoay.">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;800&family=Be+Vietnam+Pro:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#090b1d;--fg:#f1f2ff;--card:#1b2042cc;box-sizing:border-box;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:light){:root:not([data-theme="light"]){--bg:#090b1d}:root:not([data-theme="dark"]){--bg:#f5f6ff;--fg:#161a38;--card:#ffffffd9}}
+:root[data-theme="light"]{--bg:#f5f6ff;--fg:#161a38;--card:#ffffffd9}
+html,body{height:100%;margin:0}body{background:var(--bg);color:var(--fg);font:16px/1.5 'Be Vietnam Pro',system-ui,sans-serif;overflow:hidden}
+#w{position:relative;height:100%}canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+header{position:absolute;left:5vw;top:4vh;right:5vw;pointer-events:none}h1{font:800 clamp(24px,4.2vw,58px)/1.15 Unbounded,system-ui,sans-serif;margin:0 0 10px;max-width:18em}header p{margin:0;max-width:38em}
+.l{position:absolute;transform:translate(-50%,0);font-weight:700;font-size:clamp(11px,1.3vw,17px);text-align:center;white-space:pre;pointer-events:none;text-shadow:0 0 8px var(--bg),0 0 4px var(--bg)}
+nav{position:absolute;bottom:3vh;left:0;right:0;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+button{font:700 14px 'Be Vietnam Pro',system-ui,sans-serif;color:var(--fg);background:var(--card);border:1px solid #8b6be8;border-radius:99px;padding:10px 18px;cursor:pointer}button:focus-visible{outline:3px solid #ff9a1f}button[aria-pressed="true"]{background:#8b6be8;color:#fff}
+#w{background:radial-gradient(circle at 50% 45%,#8b6be833,transparent 65%)}
+#say{position:absolute;left:5vw;right:5vw;bottom:calc(3vh + 56px);margin:0 auto;max-width:860px;background:var(--card);border-left:5px solid #ff9a1f;border-radius:12px;padding:10px 18px 10px 40px;font-size:clamp(13px,2.1vh,20px);pointer-events:none}
+</style></head><body><div id="w"><canvas></canvas><header aria-live="polite"><h1></h1><p></p></header><div id="ls"></div><ol id="say"></ol>
+<nav><button id="a">Lùi</button><button id="b">Tiếp</button><button id="t" hidden></button><button id="h">Ẩn lời dẫn</button><button id="p" aria-pressed="false">Tự trình chiếu</button></nav></div>
+<script>
+const $=s=>document.querySelector(s),cv=$('canvas'),g=cv.getContext('2d'),N=matchMedia('(max-width:700px)').matches?5000:10000,TAU=Math.PI*2;
+const C=['#2f86ee','#8b6be8','#ff9a1f','#ff4f7b','#2ec4a6'],still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const rnd=Array.from({length:N*4},Math.random),R=(i,k)=>rnd[i*4+k];
+// chia N hạt thành các nhóm theo tỷ lệ
+function split(w){const s=w.reduce((a,b)=>a+b);let c=0;const e=w.map(v=>(c+=v)/s);return i=>{const u=(i+.5)/N;const k=e.findIndex(x=>u<=x);return[k<0?w.length-1:k,(u-(k>0?e[k-1]:0))*s/w[k]]}}
+function ball(i,cx,cy,r){const a=R(i,0)*TAU,q=Math.acos(2*R(i,1)-1),d=r*Math.cbrt(R(i,2));return[cx+d*Math.sin(q)*Math.cos(a),cy+d*Math.cos(q),d*Math.sin(q)*Math.sin(a)]}
+const vn=v=>v.toLocaleString('vi-VN');
+// cột hạt: giá trị, khoảng cách, bề rộng, tỷ lệ cao, màu
+function cols(v,gap,w,sc,col){const S=split(v),n=v.length;return(i,t)=>{const[k,u]=S(i);return[(k-(n-1)/2)*gap+(R(i,0)-.5)*w,230-u*v[k]*sc,(R(i,1)-.5)*w*.6,col(k)]}}
+const tags=(v,names,gap,sc,unit)=>v.flatMap((x,k)=>{const X=(k-(v.length-1)/2)*gap;return[[vn(x)+unit,X,195-x*sc],[names[k],X,245]]});
+const Q=[.73,1.29,1.68,2.41,2.76,2.85,1.73],ST=[5.16,1.81,1.57,.74,.68],M=[120,245,368,354,503,430,492,568,621,660,1004,742,945,838,981,994,993,863,878,849],mS=split(M);
+const reg=[['Đông Nam\n8,82 tr · 65,38%',65.38,230,60],['Nam\n1,94 tr · 14,4%',14.4,0,210],['Đông Bắc\n1,54 tr · 11,4%',11.4,300,-210],['Trung Tây\n0,86 tr · 6,4%',6.4,-120,0],['Bắc\n0,33 tr · 2,5%',2.45,-300,-190]],rS=split(reg.map(r=>r[1]));
+const price=[[34.7,62.4,2.9],[9,69.1,21.9]],par=[[5.7,20.2,74.1],[50,30,20]],pf=price.map(v=>cols(v,270,150,5.6,k=>C[[1,0,2][k]])),qf=par.map(v=>cols(v,270,150,5.6,k=>C[[2,4,1][k]]));
+let by=0;
+const word=(i,t)=>{const q=T[i%T.length];return[q[0]+Math.sin(t*2+i)*2,q[1]+Math.cos(t*2+i)*2,(R(i,2)-.5)*14,C[Math.floor((q[0]+450)/181)%5]]};
+const scenes=[
+{h:'Bức tranh bán hàng Olist',p:'Phân tích dữ liệu bán hàng và đánh giá hiệu quả kinh doanh, 2016–2018.',say:['Kính chào thầy cô và các bạn.','Nhóm em phân tích dữ liệu của Olist, một sàn thương mại điện tử Brazil.','Câu hỏi chính: doanh thu đến từ đâu, và điều gì đang cản tăng trưởng?'],f(i,t){const arm=i%4,r=30+Math.pow(R(i,0),.6)*430,a=arm*TAU/4+r*.012+t*.25+(R(i,1)-.5)*.5;return[r*Math.cos(a),(R(i,2)-.5)*60*(1-r/500)+r*Math.sin(a)*.38+40,r*Math.sin(a),C[arm]]}},
+{h:'Ba bảng dữ liệu, một bức tranh',p:'13,49 triệu BRL · 98.199 đơn · trung bình 137,42 BRL mỗi đơn',say:['Dữ liệu gồm ba bảng, nối với nhau qua mã đơn hàng và mã khách hàng.','Nhóm đổi kiểu ngày, kiểm tra trùng lặp và loại đơn bị hủy.','Doanh thu là giá sản phẩm, chưa gồm phí vận chuyển.'],l:[['orders\nđơn hàng',-320,120],['items\nsản phẩm trong đơn',0,120],['customers\nkhách hàng',320,120]],f(i,t){const k=i%3,p=ball(i,(k-1)*320,-20,125),a=t*.4,x=p[0]-(k-1)*320;return[(k-1)*320+x*Math.cos(a)-p[2]*Math.sin(a),p[1],x*Math.sin(a)+p[2]*Math.cos(a),C[k]]}},
+{h:'Sáu quý tăng liên tiếp',p:'Doanh thu theo quý, triệu BRL. Q3/18 mới có tháng 7 và 8.',say:['Từ quý 1/2017 đến quý 2/2018, doanh thu tăng từ 0,73 lên 2,85 triệu.','Tăng mạnh nhất là trong năm 2017.','Cột cuối thấp vì chỉ có hai tháng, không phải sụt giảm.'],l:tags(Q,['Q1/17','Q2/17','Q3/17','Q4/17','Q1/18','Q2/18','Q3/18*'],130,140,''),f:cols(Q,130,70,140,k=>C[k<4?1:0])},
+{h:'Bùng nổ 2017, chững lại 2018',p:'Doanh thu từng tháng, nghìn BRL, 01/2017 đến 08/2018.',say:['Đỉnh là tháng 11/2017, khoảng 1,0 triệu, tăng 52% nhờ Black Friday.','Sang 2018 doanh thu đi ngang, tăng trưởng theo tháng đã bão hòa.','Dù vậy, so cùng kỳ tháng 1 đến 8 vẫn cao hơn 138%.'],l:M.flatMap((v,k)=>[[vn(v),(k-9.5)*49,200-v*.42-(k%2)*24],[String(k%12+1),(k-9.5)*49,240]]).concat([['2017',-196,268],['2018',294,268]]),f(i){const[k,u]=mS(i);return[(k-9.5)*49+(R(i,0)-.5)*28,230-u*M[k]*.42,(R(i,1)-.5)*28,C[k==10?3:k<12?1:0]]}},
+{h:'Đông Nam hút gần hai phần ba',p:'Năm vùng của Brazil, đặt gần đúng vị trí địa lý.',say:['Vùng Đông Nam đạt 8,82 triệu, chiếm 65,38% doanh thu.','Vùng Bắc chỉ có 0,33 triệu.','Phụ thuộc một khu vực là rủi ro, nhưng cũng là dư địa mở rộng.'],l:reg.map(r=>[r[0],r[2],r[3]+20+Math.cbrt(r[1])*30]),f(i,t){const[k]=rS(i),r=reg[k],p=ball(i,r[2],r[3],Math.cbrt(r[1])*40);p[1]+=Math.sin(t*1.5+k)*6;return[...p,C[k]]}},
+{h:'São Paulo dẫn đầu cách biệt',p:'Năm bang có doanh thu cao nhất, triệu BRL.',say:['Riêng São Paulo đạt 5,16 triệu, chiếm 38,3% cả nước.','Ba bang SP, RJ, MG cộng lại chiếm 63,4%.','Đây là thị trường cần giữ, đồng thời không nên chỉ dựa vào nó.'],l:tags(ST,['SP','RJ','MG','RS','PR'],170,85,''),f:cols(ST,170,95,85,k=>C[k?0:3])},
+{h:'Hàng giá cao, tiền lớn',p:'Phân khúc giá, BRL. Bấm “đổi” để so số lượng với doanh thu.',tg:['Đang xem số lượng','Đang xem doanh thu'],say:['Hàng từ 500 BRL chỉ chiếm 2,9% số lượng.','(bấm đổi) Nhưng nhóm này mang về tới 21,9% doanh thu.','Đơn điển hình chỉ 86,9 BRL theo trung vị, thấp hơn trung bình 137,4.'],l:()=>tags(price[by],['Dưới 50','50 đến 500','Từ 500'],270,5.6,'%'),f:(i,t)=>pf[by](i,t)},
+{h:'Một phần tư sản phẩm, 80% doanh thu',p:'Nhóm sản phẩm xếp theo doanh thu giảm dần. Bấm “đổi” để so.',tg:['Đang xem số sản phẩm','Đang xem doanh thu'],say:['Chỉ 5,7% sản phẩm đã tạo ra một nửa doanh thu.','Khoảng 25,9% sản phẩm tạo ra 80%, hệ số Gini là 0,709.','Nhưng sản phẩm số một chỉ chiếm 0,47%, nên không phụ thuộc một món nào.'],l:()=>tags(par[by],['Nhóm đầu','Nhóm giữa','Đuôi dài'],270,5.6,'%'),f:(i,t)=>qf[by](i,t)},
+{h:'Vùng xa phải chờ lâu',p:'Số ngày giao hàng trung bình. Hạt chạy càng chậm, giao càng lâu.',flat:1,say:['São Paulo nhận hàng sau 8,7 ngày, vùng Bắc mất 22,6 ngày.','Phí vận chuyển so với giá: Đông Nam 15,2%, vùng Bắc 22,7%.','Đây là tương quan, chưa chứng minh giao chậm làm giảm doanh thu.'],l:[['São Paulo: 8,7 ngày',0,-215],['Bahia: 19,3 ngày',0,-65],['Vùng Bắc: 22,6 ngày',0,85]],f(i,t){const k=i%3,u=(R(i,0)*.16+t*1.6/[8.7,19.3,22.6][k])%1;return[-450+u*900,-130+k*150+(R(i,1)-.5)*50*R(i,2),(R(i,3)-.5)*50,C[[4,2,3][k]]]}},
+{h:'Bốn việc nên làm',p:'Mùa vụ, vùng xa, bán kèm, giờ vàng.',flat:1,say:['Một: tận dụng Black Friday. Hai: giảm phí và thời gian giao cho vùng xa.','Ba: bán kèm, vì mỗi đơn chỉ 1,14 sản phẩm. Bốn: chăm sóc khách lúc 10h–16h.','Hạn chế: không có giá vốn nên chưa tính lợi nhuận. Em xin cảm ơn thầy cô!'],f:word}];
+// điểm tạo chữ OLIST
+const T=(()=>{const c=document.createElement('canvas');c.width=900;c.height=300;const x=c.getContext('2d');x.font='900 230px system-ui';x.textAlign='center';x.textBaseline='middle';x.fillText('OLIST',450,150,880);const d=x.getImageData(0,0,900,300).data,a=[];for(let y=0;y<300;y+=4)for(let X=0;X<900;X+=4)if(d[(y*900+X)*4+3]>128)a.push([X-450,y-110]);return a.sort(()=>Math.random()-.5)})();
+const P=Array.from({length:N},()=>({x:(Math.random()-.5)*2400,y:(Math.random()-.5)*1600,z:(Math.random()-.5)*1600}));
+let n=0,W,H,S,rot=0,drag=null,mx=-1e4,my=-1e4,auto=0,since=0,labs=[];
+function size(){const d=Math.min(devicePixelRatio,2);W=cv.clientWidth;H=cv.clientHeight;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0);S=Math.min(W/1040,H/1150)}addEventListener('resize',size);size();
+function labels(){const s=scenes[n],l=typeof s.l=='function'?s.l():s.l||[];$('#ls').replaceChildren(...l.map(a=>{const e=document.createElement('div');e.className='l';e.textContent=a[0];return e}));labs=l;$('#t').hidden=!s.tg;if(s.tg){$('#t').textContent=s.tg[by]+' (đổi)'}}
+function go(k){n=(k+scenes.length)%scenes.length;by=0;rot=0;since=performance.now();$('h1').textContent=scenes[n].h;$('header p').textContent=(n+1)+'/'+scenes.length+' · '+scenes[n].p;$('#say').replaceChildren(...scenes[n].say.map(x=>{const e=document.createElement('li');e.textContent=x;return e}));labels()}
+$('#h').onclick=e=>{const o=$('#say');o.hidden=!o.hidden;e.target.textContent=o.hidden?'Hiện lời dẫn':'Ẩn lời dẫn'};
+$('#a').onclick=()=>go(n-1);$('#b').onclick=()=>go(n+1);$('#t').onclick=()=>{by^=1;labels()};
+$('#p').onclick=e=>{auto^=1;since=performance.now();e.target.setAttribute('aria-pressed',!!auto)};
+addEventListener('keydown',e=>{if(e.key=='ArrowRight'||e.key=='PageDown')go(n+1);if(e.key=='ArrowLeft'||e.key=='PageUp')go(n-1)});
+cv.onpointerdown=e=>{drag=e.clientX;cv.setPointerCapture(e.pointerId)};cv.onpointerup=cv.onpointercancel=()=>drag=null;cv.onpointerleave=()=>mx=my=-1e4;
+cv.onpointermove=e=>{const b=cv.getBoundingClientRect();mx=e.clientX-b.left;my=e.clientY-b.top;if(drag!==null){rot+=(e.clientX-drag)*.008;drag=e.clientX}};
+function frame(ms){const s=scenes[n],t=still?2:ms/1000,dark=getComputedStyle(document.body).color!='rgb(22, 26, 56)';
+ if(auto&&ms-since>20000)go(n+1);
+ g.globalCompositeOperation='destination-out';g.globalAlpha=1;g.fillStyle=still?'#000':'rgba(0,0,0,.35)';g.fillRect(0,0,W,H);
+ g.globalCompositeOperation=dark?'lighter':'source-over';g.globalAlpha=dark?.8:.9;
+ const a=rot+(s.flat||still?0:Math.sin(t*.4)*.22),co=Math.cos(a),si=Math.sin(a),cy=H*.47;
+ for(let i=0;i<N;i++){const q=s.f(i,t),p=P[i],k=still?1:.03+R(i,3)*.07;
+  if(n==8&&Math.abs(q[0]-p.x)>500)p.x=q[0];
+  p.x+=(q[0]-p.x)*k;p.y+=(q[1]-p.y)*k;p.z+=(q[2]-p.z)*k;
+  const x=p.x*co-p.z*si,z=p.x*si+p.z*co,f=1100/(1100+z);let X=W/2+x*f*S,Y=cy+p.y*f*S;
+  const dx=X-mx,dy=Y-my,d=dx*dx+dy*dy;if(d<6400){const m=(80-Math.sqrt(d))/(Math.sqrt(d)+1);X+=dx*m;Y+=dy*m}
+  const r=Math.max(1,(i%97?2.1:5)*f*Math.max(.7,S));g.fillStyle=q[3];g.fillRect(X-r/2,Y-r/2,r,r)}
+ [...$('#ls').children].forEach((e,i)=>{e.style.left=W/2+labs[i][1]*S+'px';e.style.top=cy+labs[i][2]*S+'px'});
+ requestAnimationFrame(frame)}
+go(0);requestAnimationFrame(frame);
+</script></body></html>

@@ -1,0 +1,1234 @@
+<!DOCTYPE html>
+<html lang="vi" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vũ Trụ Dữ Liệu Olist 3D – Mô Hình Tương Tác</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Three.js r128 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- OrbitControls -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <!-- PapaParse cho đọc CSV client-side -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <style>
+        * { box-sizing: border-box; }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #050814;
+            color: #e2e8f0;
+            font-family: 'Inter', sans-serif;
+            user-select: none;
+        }
+        h1, h2, h3, .font-display {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+
+        /* Canvas container */
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+            background: radial-gradient(circle at 50% 40%, #0f172a 0%, #050814 70%, #02040a 100%);
+        }
+
+        /* Glassmorphism Panels */
+        .glass {
+            background: rgba(15, 23, 42, 0.55);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        }
+        .glass-strong {
+            background: rgba(10, 15, 30, 0.78);
+            backdrop-filter: blur(22px);
+            -webkit-backdrop-filter: blur(22px);
+            border: 1px solid rgba(56, 189, 248, 0.28);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.65), 0 0 24px rgba(56, 189, 248, 0.12);
+        }
+
+        /* Custom scrollbar for side panel */
+        .custom-scroll::-webkit-scrollbar { width: 5px; }
+        .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.25);
+            border-radius: 999px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb:hover { background: rgba(56, 189, 248, 0.5); }
+
+        /* Neon glow accents */
+        .btn-mode {
+            transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+            border: 1px solid rgba(148, 163, 184, 0.15);
+            background: rgba(30, 41, 59, 0.4);
+        }
+        .btn-mode:hover {
+            border-color: rgba(56, 189, 248, 0.45);
+            background: rgba(30, 41, 59, 0.75);
+            transform: translateY(-1px);
+        }
+        .btn-mode.active {
+            background: linear-gradient(135deg, rgba(14, 165, 233, 0.32), rgba(168, 85, 247, 0.32));
+            border-color: rgba(56, 189, 248, 0.8);
+            box-shadow: 0 0 18px rgba(56, 189, 248, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+            color: #f8fafc;
+        }
+
+        .chip {
+            transition: all 0.2s ease;
+            border: 1px solid rgba(148, 163, 184, 0.2);
+            background: rgba(30, 41, 59, 0.35);
+        }
+        .chip:hover {
+            border-color: rgba(56, 189, 248, 0.5);
+        }
+        .chip.active {
+            background: rgba(14, 165, 233, 0.28);
+            border-color: #38bdf8;
+            color: #e0f2fe;
+            box-shadow: 0 0 12px rgba(56, 189, 248, 0.25);
+        }
+
+        /* Tooltip floating */
+        #tooltip {
+            position: fixed;
+            pointer-events: none;
+            z-index: 50;
+            opacity: 0;
+            transform: translate(16px, -50%) scale(0.96);
+            transition: opacity 0.15s ease, transform 0.15s ease;
+            min-width: 240px;
+            max-width: 300px;
+        }
+        #tooltip.visible {
+            opacity: 1;
+            transform: translate(16px, -50%) scale(1);
+        }
+
+        /* Subtle pulse animation for live badge */
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 6px currentColor; opacity: 1; }
+            50% { box-shadow: 0 0 14px currentColor; opacity: 0.65; }
+        }
+        .pulse-dot { animation: pulseGlow 2.2s infinite ease-in-out; }
+
+        /* Dropzone active */
+        .dropzone-active {
+            border-color: #38bdf8 !important;
+            background: rgba(14, 165, 233, 0.18) !important;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Không gian 3D Three.js -->
+    <div id="canvas-container"></div>
+
+    <!-- Thanh KPI & Tiêu đề phía trên -->
+    <header class="fixed top-3 left-3 right-3 z-20 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 pointer-events-none">
+        <!-- Logo & Trạng thái dữ liệu -->
+        <div class="glass rounded-2xl px-4 py-2.5 flex items-center gap-3.5 pointer-events-auto self-start">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 via-indigo-500 to-purple-600 flex items-center justify-center shadow-lg shadow-sky-500/25 shrink-0">
+                <i class="fa-solid fa-cubes text-white text-lg"></i>
+            </div>
+            <div>
+                <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white flex items-center gap-2">
+                    Vũ Trụ Dữ Liệu Olist 3D
+                    <span class="hidden sm:inline-block text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/30">Interactive WebGL</span>
+                </h1>
+                <div class="flex items-center gap-2 mt-0.5">
+                    <span id="data-status-dot" class="w-2 h-2 rounded-full bg-amber-400 text-amber-400 pulse-dot"></span>
+                    <span id="data-status-text" class="text-[11px] text-amber-200/90 font-medium">
+                        Dữ liệu mô phỏng theo đúng schema Olist — hãy tải 3 file CSV thật để xem số liệu gốc
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4 Thẻ KPI tổng quan kính mờ -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pointer-events-auto">
+            <div class="glass rounded-2xl px-3.5 py-2 min-w-[130px]">
+                <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold flex items-center justify-between">
+                    <span>Tổng Revenue</span>
+                    <i class="fa-solid fa-coins text-sky-400"></i>
+                </div>
+                <div id="kpi-revenue" class="font-display text-sm sm:text-base font-bold text-white mt-0.5">R$ 0</div>
+            </div>
+            <div class="glass rounded-2xl px-3.5 py-2 min-w-[115px]">
+                <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold flex items-center justify-between">
+                    <span>Số Đơn</span>
+                    <i class="fa-solid fa-box-open text-indigo-400"></i>
+                </div>
+                <div id="kpi-orders" class="font-display text-sm sm:text-base font-bold text-white mt-0.5">0</div>
+            </div>
+            <div class="glass rounded-2xl px-3.5 py-2 min-w-[125px]">
+                <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold flex items-center justify-between">
+                    <span>Delivery TB</span>
+                    <i class="fa-solid fa-truck-fast text-emerald-400"></i>
+                </div>
+                <div id="kpi-delivery" class="font-display text-sm sm:text-base font-bold text-white mt-0.5">0 ngày</div>
+            </div>
+            <div class="glass rounded-2xl px-3.5 py-2 min-w-[125px]">
+                <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold flex items-center justify-between">
+                    <span>Giao Trễ (is_late)</span>
+                    <i class="fa-solid fa-triangle-exclamation text-rose-400"></i>
+                </div>
+                <div id="kpi-late" class="font-display text-sm sm:text-base font-bold text-rose-300 mt-0.5">0%</div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Nút mở/thu gọn Bảng điều khiển trên Mobile / Desktop -->
+    <button id="toggle-panel-btn" class="fixed top-[138px] sm:top-[128px] lg:top-[84px] left-3 z-30 glass rounded-xl px-3 py-2 text-xs font-semibold text-sky-300 hover:text-white flex items-center gap-2 transition shadow-lg">
+        <i class="fa-solid fa-sliders"></i>
+        <span>Bảng điều khiển</span>
+    </button>
+
+    <!-- Bảng điều khiển bên trái (Glassmorphism) -->
+    <aside id="control-panel" class="fixed top-[180px] sm:top-[170px] lg:top-[126px] left-3 bottom-16 w-[300px] sm:w-[320px] max-w-[calc(100vw-24px)] z-20 glass rounded-2xl flex flex-col overflow-hidden transition-transform duration-300 ease-out">
+        <div class="p-3.5 border-b border-slate-700/50 flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-sky-300 flex items-center gap-2">
+                <i class="fa-solid fa-layer-group"></i> Điều Khiển Không Gian 3D
+            </span>
+            <button id="close-panel-btn" class="text-slate-400 hover:text-white text-sm px-1.5" title="Thu gọn">
+                <i class="fa-solid fa-chevron-left"></i>
+            </button>
+        </div>
+
+        <div class="p-3.5 overflow-y-auto custom-scroll flex-1 space-y-4">
+            <!-- 1. Chế độ cảnh 3D -->
+            <div>
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">1. Chế độ Mô hình 3D</div>
+                <div class="space-y-1.5">
+                    <button data-mode="city" class="btn-mode active w-full rounded-xl px-3 py-2.5 text-left flex items-center gap-3">
+                        <span class="w-8 h-8 rounded-lg bg-sky-500/20 text-sky-300 flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-city text-sm"></i>
+                        </span>
+                        <div>
+                            <div class="text-xs font-bold text-white">Thành phố Doanh thu 3D</div>
+                            <div class="text-[10px] text-slate-400">Region × Tháng (year_month)</div>
+                        </div>
+                    </button>
+                    <button data-mode="tower" class="btn-mode w-full rounded-xl px-3 py-2.5 text-left flex items-center gap-3">
+                        <span class="w-8 h-8 rounded-lg bg-purple-500/20 text-purple-300 flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-cubes-stacked text-sm"></i>
+                        </span>
+                        <div>
+                            <div class="text-xs font-bold text-white">Tháp Phân khúc Giá 3D</div>
+                            <div class="text-[10px] text-slate-400">4 Price Segment × 5 Region</div>
+                        </div>
+                    </button>
+                    <button data-mode="scatter" class="btn-mode w-full rounded-xl px-3 py-2.5 text-left flex items-center gap-3">
+                        <span class="w-8 h-8 rounded-lg bg-rose-500/20 text-rose-300 flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-braille text-sm"></i>
+                        </span>
+                        <div>
+                            <div class="text-xs font-bold text-white">Cụm Sao Phân tán 3D</div>
+                            <div class="text-[10px] text-slate-400">Price × Delivery × Freight Ratio</div>
+                        </div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 2. Chỉ số chiều cao cột -->
+            <div id="metric-selector-block">
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">2. Chỉ số chiều cao cột</div>
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button data-metric="revenue" class="chip active rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-center">Revenue</button>
+                    <button data-metric="orders" class="chip rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-center">Số đơn</button>
+                    <button data-metric="delivery_days" class="chip rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-center">Delivery Days</button>
+                    <button data-metric="freight_ratio" class="chip rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-center">Freight Ratio</button>
+                </div>
+            </div>
+
+            <!-- 3. Bộ lọc dữ liệu -->
+            <div class="space-y-2.5 pt-2 border-t border-slate-700/50">
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">3. Bộ lọc Đa chiều</div>
+
+                <!-- Lọc Vùng (region) -->
+                <div>
+                    <label for="filter-region" class="text-[11px] text-slate-300 font-medium block mb-1">Vùng (region)</label>
+                    <select id="filter-region" class="w-full bg-slate-900/80 border border-slate-700/80 rounded-xl px-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-sky-400">
+                        <option value="ALL">Tất cả 5 vùng</option>
+                        <option value="Bắc">Bắc</option>
+                        <option value="Đông Bắc">Đông Bắc</option>
+                        <option value="Trung Tây">Trung Tây</option>
+                        <option value="Đông Nam">Đông Nam</option>
+                        <option value="Nam">Nam</option>
+                    </select>
+                </div>
+
+                <!-- Lọc Phân khúc giá (price_segment) -->
+                <div>
+                    <label for="filter-segment" class="text-[11px] text-slate-300 font-medium block mb-1">Phân khúc giá (price_segment)</label>
+                    <select id="filter-segment" class="w-full bg-slate-900/80 border border-slate-700/80 rounded-xl px-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-sky-400">
+                        <option value="ALL">Tất cả phân khúc</option>
+                        <option value="Thấp (<50)">Thấp (&lt;50)</option>
+                        <option value="Trung bình (50-150)">Trung bình (50-150)</option>
+                        <option value="Cao (150-500)">Cao (150-500)</option>
+                        <option value="Rất cao (>=500)">Rất cao (&gt;=500)</option>
+                    </select>
+                </div>
+
+                <!-- Lọc Trạng thái giao hàng (is_late) -->
+                <div>
+                    <span class="text-[11px] text-slate-300 font-medium block mb-1">Trạng thái giao hàng (is_late)</span>
+                    <div class="grid grid-cols-3 gap-1">
+                        <button data-late="ALL" class="chip-late chip active rounded-lg py-1.5 text-[11px] font-semibold">Tất cả</button>
+                        <button data-late="0" class="chip-late chip rounded-lg py-1.5 text-[11px] font-semibold">Đúng hạn</button>
+                        <button data-late="1" class="chip-late chip rounded-lg py-1.5 text-[11px] font-semibold">Giao trễ</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4. Chế độ màu cột (chế độ Thành phố) -->
+            <div id="color-mode-block" class="pt-2 border-t border-slate-700/50">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">4. Màu sắc phản ánh</span>
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button data-colormode="late" class="chip-color chip active rounded-lg py-1.5 text-[11px] font-semibold">Tỷ lệ giao trễ</button>
+                    <button data-colormode="region" class="chip-color chip rounded-lg py-1.5 text-[11px] font-semibold">Theo Vùng (region)</button>
+                </div>
+            </div>
+
+            <!-- 5. Tải file CSV thật trực tiếp -->
+            <div class="pt-2 border-t border-slate-700/50">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">5. Tải File CSV Thật</span>
+                    <button id="btn-reset-demo" class="text-[10px] text-sky-400 hover:underline hidden">Dùng lại mô phỏng</button>
+                </div>
+                <label id="dropzone" class="block border border-dashed border-slate-600/80 rounded-xl p-3 text-center cursor-pointer hover:border-sky-400/70 transition bg-slate-900/40">
+                    <input type="file" id="csv-input" accept=".csv" multiple class="hidden">
+                    <i class="fa-solid fa-cloud-arrow-up text-sky-400 text-lg mb-1"></i>
+                    <div class="text-[11px] font-semibold text-slate-200">Kéo thả hoặc chọn CSV</div>
+                    <div class="text-[10px] text-slate-400 mt-0.5 leading-snug">
+                        3 file gốc: <span class="text-sky-300">orders</span>, <span class="text-sky-300">items</span>, <span class="text-sky-300">customers</span><br>hoặc 1 file đã ghép sẵn
+                    </div>
+                </label>
+                <div id="upload-feedback" class="text-[10px] mt-1.5 text-slate-400 leading-relaxed hidden"></div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Chú thích màu sắc (Legend) góc phải dưới -->
+    <div id="legend-box" class="fixed bottom-14 right-3 z-20 glass rounded-2xl px-3.5 py-2.5 text-[11px] hidden sm:block max-w-[240px]">
+        <div class="font-bold text-slate-200 mb-1.5 flex items-center gap-1.5">
+            <i class="fa-solid fa-palette text-sky-400"></i>
+            <span id="legend-title">Chú thích Tỷ lệ Giao trễ</span>
+        </div>
+        <div id="legend-content" class="space-y-1">
+            <!-- JS render -->
+        </div>
+    </div>
+
+    <!-- Thanh điều khiển Camera phía dưới -->
+    <footer class="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 glass rounded-full px-3 py-1.5 flex items-center gap-2 shadow-xl">
+        <button id="btn-autorotate" class="px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 text-sky-300 bg-sky-500/20 border border-sky-400/40 hover:bg-sky-500/30 transition">
+            <i class="fa-solid fa-rotate"></i>
+            <span>Tự xoay: Bật</span>
+        </button>
+        <div class="w-px h-4 bg-slate-700"></div>
+        <button id="btn-reset-cam" class="px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 text-slate-200 hover:bg-slate-700/60 transition">
+            <i class="fa-solid fa-crosshairs"></i>
+            <span>Đặt lại góc nhìn</span>
+        </button>
+        <div class="hidden md:flex items-center gap-1.5 pl-2 pr-1 text-[10px] text-slate-400 border-l border-slate-700">
+            <i class="fa-solid fa-computer-mouse"></i> Kéo để xoay · Cuộn để zoom
+        </div>
+    </footer>
+
+    <!-- Tooltip kính mờ khi hover vào cột / điểm 3D -->
+    <div id="tooltip" class="glass-strong rounded-2xl p-3.5 text-xs">
+        <div id="tt-title" class="font-display font-bold text-sm text-white mb-0.5">—</div>
+        <div id="tt-sub" class="text-[10px] uppercase tracking-wider text-sky-300 font-semibold mb-2 pb-1.5 border-b border-slate-700/60">—</div>
+        <div id="tt-body" class="space-y-1 text-[11px] text-slate-200"></div>
+    </div>
+
+    <!-- Thông báo nổi (Toast) thay thế alert() -->
+    <div id="toast" class="fixed top-20 right-4 z-50 glass-strong rounded-xl px-4 py-2.5 text-xs text-white flex items-center gap-2.5 shadow-2xl transition-all duration-300 opacity-0 pointer-events-none translate-y-2">
+        <i id="toast-icon" class="fa-solid fa-circle-info text-sky-400"></i>
+        <span id="toast-msg">Thông báo</span>
+    </div>
+
+    <script>
+    (() => {
+        'use strict';
+
+        // ============================================================
+        // 1. HẰNG SỐ & ÁNH XẠ ĐÚNG THEO NOTEBOOK OLIST
+        // ============================================================
+        const REGIONS = ['Bắc', 'Đông Bắc', 'Trung Tây', 'Đông Nam', 'Nam'];
+        const SEGMENTS = ['Thấp (<50)', 'Trung bình (50-150)', 'Cao (150-500)', 'Rất cao (>=500)'];
+
+        const REGION_COLORS = {
+            'Bắc':       0x22d3ee, // Cyan
+            'Đông Bắc':  0xf59e0b, // Amber
+            'Trung Tây': 0xa855f7, // Purple
+            'Đông Nam':  0x38bdf8, // Sky Blue
+            'Nam':       0x34d399  // Emerald
+        };
+
+        const STATE_TO_REGION = {
+            AC:'Bắc', AM:'Bắc', AP:'Bắc', PA:'Bắc', RO:'Bắc', RR:'Bắc', TO:'Bắc',
+            AL:'Đông Bắc', BA:'Đông Bắc', CE:'Đông Bắc', MA:'Đông Bắc', PB:'Đông Bắc', PE:'Đông Bắc', PI:'Đông Bắc', RN:'Đông Bắc', SE:'Đông Bắc',
+            DF:'Trung Tây', GO:'Trung Tây', MS:'Trung Tây', MT:'Trung Tây',
+            ES:'Đông Nam', MG:'Đông Nam', RJ:'Đông Nam', SP:'Đông Nam',
+            PR:'Nam', RS:'Nam', SC:'Nam'
+        };
+
+        function getPriceSegment(price) {
+            if (price < 50) return 'Thấp (<50)';
+            if (price < 150) return 'Trung bình (50-150)';
+            if (price < 500) return 'Cao (150-500)';
+            return 'Rất cao (>=500)';
+        }
+
+        function formatBRL(val) {
+            if (val >= 1e6) return 'R$ ' + (val / 1e6).toFixed(2) + 'M';
+            if (val >= 1e3) return 'R$ ' + (val / 1e3).toFixed(1) + 'K';
+            return 'R$ ' + Math.round(val).toLocaleString('vi-VN');
+        }
+
+        // Màu sắc phản ánh tỷ lệ giao trễ (is_late): Xanh ngọc -> Vàng -> Đỏ Neon
+        function getLateColor(rate) {
+            const c = new THREE.Color();
+            if (rate <= 0.06) {
+                c.setHex(0x10b981); // Tốt (Emerald)
+            } else if (rate <= 0.12) {
+                c.lerpColors(new THREE.Color(0x10b981), new THREE.Color(0xf59e0b), (rate - 0.06) / 0.06);
+            } else {
+                c.lerpColors(new THREE.Color(0xf59e0b), new THREE.Color(0xf43f5e), Math.min(1, (rate - 0.12) / 0.12));
+            }
+            return c;
+        }
+
+        function showToast(msg, type = 'info') {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toast-icon');
+            const text = document.getElementById('toast-msg');
+            text.textContent = msg;
+            if (type === 'success') icon.className = 'fa-solid fa-circle-check text-emerald-400';
+            else if (type === 'error') icon.className = 'fa-solid fa-circle-xmark text-rose-400';
+            else icon.className = 'fa-solid fa-circle-info text-sky-400';
+            toast.classList.remove('opacity-0', 'translate-y-2');
+            clearTimeout(showToast._timer);
+            showToast._timer = setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+            }, 3400);
+        }
+
+        // ============================================================
+        // 2. DỮ LIỆU MÔ PHỎNG THEO ĐÚNG SCHEMA OLIST
+        // ============================================================
+        function generateDemoData() {
+            const months = [
+                '2017-07','2017-08','2017-09','2017-10','2017-11','2017-12',
+                '2018-01','2018-02','2018-03','2018-04','2018-05','2018-06',
+                '2018-07','2018-08'
+            ];
+            const regionWeights = { 'Đông Nam': 1.85, 'Nam': 1.0, 'Đông Bắc': 0.85, 'Trung Tây': 0.65, 'Bắc': 0.42 };
+            const regionBaseLate = { 'Đông Nam': 0.06, 'Nam': 0.075, 'Trung Tây': 0.095, 'Đông Bắc': 0.14, 'Bắc': 0.17 };
+            const regionBaseDays = { 'Đông Nam': 8.8, 'Nam': 12.2, 'Trung Tây': 14.5, 'Đông Bắc': 18.6, 'Bắc': 21.8 };
+            const regionStates = { 'Bắc':['PA','AM','RO'], 'Đông Bắc':['BA','PE','CE'], 'Trung Tây':['DF','GO','MT'], 'Đông Nam':['SP','RJ','MG'], 'Nam':['PR','RS','SC'] };
+
+            const rows = [];
+            let seed = 42;
+            const rand = () => {
+                seed = (seed * 1664525 + 1013904223) % 4294967296;
+                return seed / 4294967296;
+            };
+
+            months.forEach((ym, mIdx) => {
+                const isBF = (ym === '2017-11'); // Đỉnh Black Friday
+                const seasonBoost = isBF ? 1.55 : (1 + Math.sin(mIdx * 0.45) * 0.18 + mIdx * 0.03);
+                REGIONS.forEach(reg => {
+                    const count = Math.max(8, Math.round(20 * regionWeights[reg] * seasonBoost));
+                    for (let i = 0; i < count; i++) {
+                        const rSeg = rand();
+                        let price;
+                        if (rSeg < 0.28) price = 18 + rand() * 31;
+                        else if (rSeg < 0.72) price = 50 + rand() * 99;
+                        else if (rSeg < 0.93) price = 150 + rand() * 340;
+                        else price = 500 + rand() * 950;
+
+                        const freightRatio = Math.max(0.04, Math.min(0.85, (reg === 'Bắc' || reg === 'Đông Bắc' ? 0.26 : 0.15) + (rand() - 0.35) * 0.25 + (price < 50 ? 0.22 : 0)));
+                        const freight_value = price * freightRatio;
+                        const delivery_days = Math.max(2, Math.round(regionBaseDays[reg] + (rand() - 0.35) * 10 + (isBF ? 4 : 0)));
+                        const is_late = rand() < (regionBaseLate[reg] + (isBF ? 0.05 : 0)) ? 1 : 0;
+                        const states = regionStates[reg];
+                        const customer_state = states[Math.floor(rand() * states.length)];
+                        const yr = parseInt(ym.slice(0, 4), 10);
+                        const mo = parseInt(ym.slice(5, 7), 10);
+
+                        rows.push({
+                            order_id: `DEMO_${ym}_${reg}_${i}`,
+                            product_short: Math.floor(rand() * 0xffffffff).toString(16).padStart(8, '0'),
+                            price,
+                            revenue: price,
+                            freight_value,
+                            freight_ratio: freightRatio,
+                            delivery_days,
+                            is_late,
+                            year: yr,
+                            year_month: ym,
+                            quarter: Math.ceil(mo / 3),
+                            price_segment: getPriceSegment(price),
+                            region: reg,
+                            customer_state
+                        });
+                    }
+                });
+            });
+            return rows;
+        }
+
+        // ============================================================
+        // 3. TRẠNG THÁI ỨNG DỤNG
+        // ============================================================
+        const state = {
+            rawData: generateDemoData(),
+            filteredData: [],
+            isRealData: false,
+            mode: 'city',          // 'city' | 'tower' | 'scatter'
+            metric: 'revenue',     // 'revenue' | 'orders' | 'delivery_days' | 'freight_ratio'
+            colorMode: 'late',     // 'late' | 'region'
+            filterRegion: 'ALL',
+            filterSegment: 'ALL',
+            filterLate: 'ALL',
+            autoRotate: true
+        };
+
+        // ============================================================
+        // 4. KHỞI TẠO THREE.JS SCENE
+        // ============================================================
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x050814, 0.013);
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 300);
+        camera.position.set(22, 18, 28);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.15;
+        container.appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.maxPolarAngle = Math.PI / 2 - 0.03;
+        controls.minDistance = 8;
+        controls.maxDistance = 85;
+        controls.autoRotate = state.autoRotate;
+        controls.autoRotateSpeed = 0.65;
+        controls.target.set(0, 2.5, 0);
+
+        // Hệ thống ánh sáng Rim Light + Ambient + Directional
+        const hemiLight = new THREE.HemisphereLight(0x38bdf8, 0x0f172a, 0.85);
+        scene.add(hemiLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 1.0);
+        dirLight.position.set(18, 32, 16);
+        dirLight.castShadow = true;
+        scene.add(dirLight);
+
+        const rimCyan = new THREE.PointLight(0x0ea5e9, 2.2, 65);
+        rimCyan.position.set(-22, 14, -18);
+        scene.add(rimCyan);
+
+        const rimPurple = new THREE.PointLight(0xa855f7, 2.0, 65);
+        rimPurple.position.set(22, 10, -14);
+        scene.add(rimPurple);
+
+        // Đế phản chiếu Grid & Sàn phát sáng
+        const floorGroup = new THREE.Group();
+        const gridHelper = new THREE.GridHelper(48, 32, 0x0ea5e9, 0x1e293b);
+        gridHelper.position.y = -0.02;
+        gridHelper.material.transparent = true;
+        gridHelper.material.opacity = 0.55;
+        floorGroup.add(gridHelper);
+
+        const floorPlane = new THREE.Mesh(
+            new THREE.PlaneGeometry(52, 52),
+            new THREE.MeshStandardMaterial({
+                color: 0x070d1f,
+                metalness: 0.75,
+                roughness: 0.28,
+                transparent: true,
+                opacity: 0.85
+            })
+        );
+        floorPlane.rotation.x = -Math.PI / 2;
+        floorPlane.position.y = -0.04;
+        floorPlane.receiveShadow = true;
+        floorGroup.add(floorPlane);
+        scene.add(floorGroup);
+
+        // Hạt bụi không gian (Particles) trôi nhẹ
+        const particleCount = 420;
+        const particleGeo = new THREE.BufferGeometry();
+        const pPos = new Float32Array(particleCount * 3);
+        const pCol = new Float32Array(particleCount * 3);
+        const c1 = new THREE.Color(0x38bdf8), c2 = new THREE.Color(0xa855f7);
+        for (let i = 0; i < particleCount; i++) {
+            pPos[i * 3] = (Math.random() - 0.5) * 65;
+            pPos[i * 3 + 1] = Math.random() * 28 + 0.5;
+            pPos[i * 3 + 2] = (Math.random() - 0.5) * 65;
+            const mc = c1.clone().lerp(c2, Math.random());
+            pCol[i * 3] = mc.r; pCol[i * 3 + 1] = mc.g; pCol[i * 3 + 2] = mc.b;
+        }
+        particleGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+        particleGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
+        const particles = new THREE.Points(
+            particleGeo,
+            new THREE.PointsMaterial({ size: 0.22, vertexColors: true, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending, depthWrite: false })
+        );
+        scene.add(particles);
+
+        // Group chứa toàn bộ đối tượng dữ liệu 3D hiện tại
+        const dataGroup = new THREE.Group();
+        scene.add(dataGroup);
+        let interactiveObjects = []; // Danh sách mesh cho Raycasting
+        let animatedTargets = [];    // Animation mượt scale/height
+
+        // Helper tạo nhãn văn bản 3D sắc nét bằng Canvas Sprite
+        function createLabelSprite(text, color = '#94a3b8', scale = 1.0) {
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = 256;
+            canvas.height = 64;
+            ctx.font = 'bold 26px "Plus Jakarta Sans", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = color;
+            ctx.fillText(text, 128, 32);
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.minFilter = THREE.LinearFilter;
+            const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
+            const sprite = new THREE.Sprite(mat);
+            sprite.scale.set(3.8 * scale, 0.95 * scale, 1);
+            return sprite;
+        }
+
+        function clearDataGroup() {
+            while (dataGroup.children.length > 0) {
+                const obj = dataGroup.children[0];
+                dataGroup.remove(obj);
+                if (obj.geometry) obj.geometry.dispose();
+                if (obj.material) {
+                    if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
+                    else obj.material.dispose();
+                }
+            }
+            interactiveObjects = [];
+            animatedTargets = [];
+        }
+
+        // ============================================================
+        // 5. LỌC DỮ LIỆU & CẬP NHẬT KPI
+        // ============================================================
+        function applyFilters() {
+            state.filteredData = state.rawData.filter(d => {
+                if (state.filterRegion !== 'ALL' && d.region !== state.filterRegion) return false;
+                if (state.filterSegment !== 'ALL' && d.price_segment !== state.filterSegment) return false;
+                if (state.filterLate !== 'ALL' && String(d.is_late) !== state.filterLate) return false;
+                return true;
+            });
+
+            // Cập nhật KPI
+            const n = state.filteredData.length;
+            const totalRev = state.filteredData.reduce((s, d) => s + (d.revenue || 0), 0);
+            const avgDays = n ? state.filteredData.reduce((s, d) => s + (d.delivery_days || 0), 0) / n : 0;
+            const lateRate = n ? (state.filteredData.reduce((s, d) => s + (d.is_late || 0), 0) / n) * 100 : 0;
+
+            document.getElementById('kpi-revenue').textContent = formatBRL(totalRev);
+            document.getElementById('kpi-orders').textContent = n.toLocaleString('vi-VN');
+            document.getElementById('kpi-delivery').textContent = avgDays.toFixed(1) + ' ngày';
+            document.getElementById('kpi-late').textContent = lateRate.toFixed(1) + '%';
+
+            rebuildScene();
+        }
+
+        function updateLegend() {
+            const title = document.getElementById('legend-title');
+            const box = document.getElementById('legend-content');
+            if (state.mode === 'city' && state.colorMode === 'late') {
+                title.textContent = 'Tỷ lệ Giao trễ (is_late)';
+                box.innerHTML = `
+                    <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-sm bg-emerald-500"></span><span class="text-slate-300">Thấp (&le; 6% trễ)</span></div>
+                    <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-sm bg-amber-500"></span><span class="text-slate-300">Trung bình (6–12%)</span></div>
+                    <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-sm bg-rose-500"></span><span class="text-slate-300">Cao (&gt; 12% trễ)</span></div>
+                `;
+            } else {
+                title.textContent = 'Vùng địa lý (region)';
+                box.innerHTML = REGIONS.map(r => {
+                    const hex = '#' + REGION_COLORS[r].toString(16).padStart(6, '0');
+                    return `<div class="flex items-center gap-2"><span class="w-3 h-3 rounded-sm" style="background:${hex}"></span><span class="text-slate-300">${r}</span></div>`;
+                }).join('') + (state.mode === 'scatter' ? `<div class="flex items-center gap-2 pt-1 border-t border-slate-700/60 mt-1"><span class="w-3 h-3 rounded-full border-2 border-rose-500"></span><span class="text-rose-300">Vòng đỏ: Đơn giao trễ (is_late=1)</span></div>` : '');
+            }
+        }
+
+        // ============================================================
+        // 6. XÂY DỰNG 3 CHẾ ĐỘ CẢNH 3D
+        // ============================================================
+        function rebuildScene() {
+            clearDataGroup();
+            updateLegend();
+
+            // Ẩn/hiện selector phù hợp theo chế độ
+            document.getElementById('metric-selector-block').style.display = state.mode === 'scatter' ? 'none' : 'block';
+            document.getElementById('color-mode-block').style.display = state.mode === 'city' ? 'block' : 'none';
+
+            if (state.filteredData.length === 0) return;
+
+            if (state.mode === 'city') buildCityScene();
+            else if (state.mode === 'tower') buildTowerScene();
+            else if (state.mode === 'scatter') buildScatterScene();
+        }
+
+        // --- CHẾ ĐỘ 1: THÀNH PHỐ DOANH THU 3D (REGION × YEAR_MONTH) ---
+        function buildCityScene() {
+            const months = [...new Set(state.filteredData.map(d => d.year_month))].sort();
+            const map = new Map();
+
+            state.filteredData.forEach(d => {
+                const key = `${d.region}__${d.year_month}`;
+                if (!map.has(key)) {
+                    map.set(key, { region: d.region, year_month: d.year_month, revenue: 0, orders: 0, daysSum: 0, freightRatioSum: 0, lateSum: 0 });
+                }
+                const g = map.get(key);
+                g.revenue += d.revenue;
+                g.orders += 1;
+                g.daysSum += d.delivery_days;
+                g.freightRatioSum += d.freight_ratio;
+                g.lateSum += d.is_late;
+            });
+
+            const entries = Array.from(map.values()).map(g => ({
+                ...g,
+                delivery_days: g.daysSum / g.orders,
+                freight_ratio: g.freightRatioSum / g.orders,
+                late_rate: g.lateSum / g.orders
+            }));
+
+            const maxVal = Math.max(1e-6, ...entries.map(e => e[state.metric]));
+            const spacingX = 1.95;
+            const spacingZ = 3.2;
+            const offsetX = ((months.length - 1) * spacingX) / 2;
+            const offsetZ = ((REGIONS.length - 1) * spacingZ) / 2;
+
+            // Nhãn trục Z (5 vùng)
+            REGIONS.forEach((reg, rz) => {
+                const lbl = createLabelSprite(reg, '#' + REGION_COLORS[reg].toString(16).padStart(6, '0'), 0.95);
+                lbl.position.set(-offsetX - 2.6, 0.4, rz * spacingZ - offsetZ);
+                dataGroup.add(lbl);
+            });
+
+            // Nhãn trục X (các tháng)
+            months.forEach((ym, mx) => {
+                if (months.length > 10 && mx % 2 !== 0 && mx !== months.length - 1) return;
+                const lbl = createLabelSprite(ym.slice(2), '#94a3b8', 0.72);
+                lbl.position.set(mx * spacingX - offsetX, 0.3, offsetZ + 2.2);
+                dataGroup.add(lbl);
+            });
+
+            const boxGeo = new THREE.BoxGeometry(1.22, 1, 1.85);
+            boxGeo.translate(0, 0.5, 0);
+
+            entries.forEach(e => {
+                const mx = months.indexOf(e.year_month);
+                const rz = REGIONS.indexOf(e.region);
+                if (mx < 0 || rz < 0) return;
+
+                const h = Math.max(0.25, (e[state.metric] / maxVal) * 11.5);
+                const baseColor = state.colorMode === 'late'
+                    ? getLateColor(e.late_rate)
+                    : new THREE.Color(REGION_COLORS[e.region]);
+
+                const mat = new THREE.MeshPhysicalMaterial({
+                    color: baseColor,
+                    emissive: baseColor,
+                    emissiveIntensity: 0.28,
+                    metalness: 0.35,
+                    roughness: 0.18,
+                    transparent: true,
+                    opacity: 0.88,
+                    clearcoat: 1.0,
+                    clearcoatRoughness: 0.1
+                });
+
+                const mesh = new THREE.Mesh(boxGeo, mat);
+                mesh.position.set(mx * spacingX - offsetX, 0, rz * spacingZ - offsetZ);
+                mesh.scale.set(1, 0.01, 1);
+                mesh.castShadow = true;
+                mesh.userData = {
+                    title: `${e.region} · ${e.year_month}`,
+                    sub: 'Thành phố Doanh thu 3D',
+                    rows: [
+                        ['Revenue', formatBRL(e.revenue), 'text-sky-300'],
+                        ['Số đơn', e.orders.toLocaleString('vi-VN'), 'text-white'],
+                        ['Delivery Days TB', `${e.delivery_days.toFixed(1)} ngày`, 'text-emerald-300'],
+                        ['Freight Ratio TB', `${(e.freight_ratio * 100).toFixed(1)}%`, 'text-amber-300'],
+                        ['Tỷ lệ giao trễ', `${(e.late_rate * 100).toFixed(1)}%`, e.late_rate > 0.12 ? 'text-rose-400' : 'text-emerald-400']
+                    ]
+                };
+
+                dataGroup.add(mesh);
+                interactiveObjects.push(mesh);
+                animatedTargets.push({ mesh, targetScaleY: h });
+            });
+        }
+
+        // --- CHẾ ĐỘ 2: THÁP PHÂN KHÚC GIÁ 3D (4 SEGMENTS × 5 REGIONS) ---
+        function buildTowerScene() {
+            const map = new Map();
+            state.filteredData.forEach(d => {
+                const key = `${d.price_segment}__${d.region}`;
+                if (!map.has(key)) {
+                    map.set(key, { price_segment: d.price_segment, region: d.region, revenue: 0, orders: 0, daysSum: 0, freightRatioSum: 0, lateSum: 0 });
+                }
+                const g = map.get(key);
+                g.revenue += d.revenue;
+                g.orders += 1;
+                g.daysSum += d.delivery_days;
+                g.freightRatioSum += d.freight_ratio;
+                g.lateSum += d.is_late;
+            });
+
+            const entries = Array.from(map.values()).map(g => ({
+                ...g,
+                delivery_days: g.daysSum / g.orders,
+                freight_ratio: g.freightRatioSum / g.orders,
+                late_rate: g.lateSum / g.orders
+            }));
+            const maxVal = Math.max(1e-6, ...entries.map(e => e[state.metric]));
+
+            // 4 vòng tròn đồng tâm đại diện 4 phân khúc giá
+            const radii = [4.0, 7.2, 10.4, 13.6];
+            radii.forEach((rad, i) => {
+                const ring = new THREE.Mesh(
+                    new THREE.TorusGeometry(rad, 0.05, 8, 64),
+                    new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.25 })
+                );
+                ring.rotation.x = Math.PI / 2;
+                ring.position.y = 0.05;
+                dataGroup.add(ring);
+
+                const lbl = createLabelSprite(SEGMENTS[i], '#e0f2fe', 0.8);
+                lbl.position.set(0, 0.5, rad + 1.0);
+                dataGroup.add(lbl);
+            });
+
+            const cylGeo = new THREE.CylinderGeometry(0.95, 1.15, 1, 8);
+            cylGeo.translate(0, 0.5, 0);
+
+            entries.forEach(e => {
+                const sIdx = SEGMENTS.indexOf(e.price_segment);
+                const rIdx = REGIONS.indexOf(e.region);
+                if (sIdx < 0 || rIdx < 0) return;
+
+                const angle = (rIdx / REGIONS.length) * Math.PI * 2 - Math.PI / 2;
+                const rad = radii[sIdx];
+                const h = Math.max(0.35, (e[state.metric] / maxVal) * 12.5);
+                const col = new THREE.Color(REGION_COLORS[e.region]);
+
+                const mat = new THREE.MeshPhysicalMaterial({
+                    color: col,
+                    emissive: col,
+                    emissiveIntensity: 0.3,
+                    metalness: 0.4,
+                    roughness: 0.15,
+                    transparent: true,
+                    opacity: 0.9,
+                    clearcoat: 1.0
+                });
+
+                const mesh = new THREE.Mesh(cylGeo, mat);
+                mesh.position.set(Math.cos(angle) * rad, 0, Math.sin(angle) * rad);
+                mesh.scale.set(1, 0.01, 1);
+                mesh.userData = {
+                    title: `${e.price_segment}`,
+                    sub: `Vùng: ${e.region}`,
+                    rows: [
+                        ['Revenue', formatBRL(e.revenue), 'text-sky-300'],
+                        ['Số đơn', e.orders.toLocaleString('vi-VN'), 'text-white'],
+                        ['Delivery Days TB', `${e.delivery_days.toFixed(1)} ngày`, 'text-emerald-300'],
+                        ['Freight Ratio TB', `${(e.freight_ratio * 100).toFixed(1)}%`, 'text-amber-300'],
+                        ['Tỷ lệ giao trễ', `${(e.late_rate * 100).toFixed(1)}%`, e.late_rate > 0.12 ? 'text-rose-400' : 'text-emerald-400']
+                    ]
+                };
+
+                dataGroup.add(mesh);
+                interactiveObjects.push(mesh);
+                animatedTargets.push({ mesh, targetScaleY: h });
+            });
+        }
+
+        // --- CHẾ ĐỘ 3: CỤM SAO PHÂN TÁN 3D (PRICE × DELIVERY × FREIGHT RATIO) ---
+        function buildScatterScene() {
+            const sample = state.filteredData.slice(0, 600);
+            const maxPrice = Math.max(100, ...sample.map(d => d.price));
+            const maxDays = Math.max(15, ...sample.map(d => d.delivery_days));
+            const maxFR = Math.max(0.4, ...sample.map(d => d.freight_ratio));
+
+            // Nhãn 3 trục
+            const lx = createLabelSprite('Price / Revenue →', '#38bdf8', 0.9);
+            lx.position.set(12, 0.5, 0);
+            dataGroup.add(lx);
+            const ly = createLabelSprite('↑ Delivery Days', '#34d399', 0.9);
+            ly.position.set(-12, 13.5, -10);
+            dataGroup.add(ly);
+            const lz = createLabelSprite('Freight Ratio →', '#f59e0b', 0.9);
+            lz.position.set(-12, 0.5, 11);
+            dataGroup.add(lz);
+
+            const sphereGeo = new THREE.SphereGeometry(0.28, 12, 12);
+            const ringGeo = new THREE.RingGeometry(0.36, 0.48, 18);
+
+            sample.forEach(d => {
+                const x = (Math.min(d.price, maxPrice) / maxPrice) * 22 - 11;
+                const y = (d.delivery_days / maxDays) * 12 + 0.6;
+                const z = (d.freight_ratio / maxFR) * 20 - 10;
+
+                const col = new THREE.Color(REGION_COLORS[d.region] || 0x38bdf8);
+                const mat = new THREE.MeshBasicMaterial({ color: col });
+                const dot = new THREE.Mesh(sphereGeo, mat);
+                dot.position.set(x, y, z);
+
+                // Hiệu ứng vòng sáng đỏ cho đơn giao trễ (is_late=1)
+                if (d.is_late === 1) {
+                    const rMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e, side: THREE.DoubleSide, transparent: true, opacity: 0.9 });
+                    const halo = new THREE.Mesh(ringGeo, rMat);
+                    halo.lookAt(camera.position);
+                    dot.add(halo);
+                }
+
+                dot.userData = {
+                    title: `Đơn · ${d.region} (${d.customer_state})`,
+                    sub: `${d.price_segment} · ${d.year_month}`,
+                    rows: [
+                        ['Revenue (Price)', formatBRL(d.revenue), 'text-sky-300'],
+                        ['Delivery Days', `${d.delivery_days.toFixed(0)} ngày`, 'text-emerald-300'],
+                        ['Freight Ratio', `${(d.freight_ratio * 100).toFixed(1)}%`, 'text-amber-300'],
+                        ['Trạng thái', d.is_late ? 'Giao trễ (is_late=1)' : 'Đúng hạn (is_late=0)', d.is_late ? 'text-rose-400 font-bold' : 'text-emerald-400']
+                    ]
+                };
+
+                dataGroup.add(dot);
+                interactiveObjects.push(dot);
+            });
+        }
+
+        // ============================================================
+        // 7. RAYCASTING HOVER TOOLTIP
+        // ============================================================
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2(-10, -10);
+        const tooltip = document.getElementById('tooltip');
+        let hoveredMesh = null;
+
+        window.addEventListener('pointermove', (e) => {
+            mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+            const hits = raycaster.intersectObjects(interactiveObjects, false);
+
+            if (hits.length > 0) {
+                const mesh = hits[0].object;
+                if (hoveredMesh !== mesh) {
+                    if (hoveredMesh && hoveredMesh.material && hoveredMesh.material.emissiveIntensity !== undefined) {
+                        hoveredMesh.material.emissiveIntensity = 0.28;
+                    }
+                    hoveredMesh = mesh;
+                    if (mesh.material && mesh.material.emissiveIntensity !== undefined) {
+                        mesh.material.emissiveIntensity = 0.85;
+                    }
+                    document.body.style.cursor = 'pointer';
+                    const info = mesh.userData;
+                    document.getElementById('tt-title').textContent = info.title;
+                    document.getElementById('tt-sub').textContent = info.sub;
+                    document.getElementById('tt-body').innerHTML = info.rows.map(
+                        ([k, v, cls]) => `<div class="flex justify-between gap-4"><span class="text-slate-400">${k}:</span><span class="font-semibold ${cls}">${v}</span></div>`
+                    ).join('');
+                }
+                tooltip.style.left = Math.min(window.innerWidth - 310, e.clientX) + 'px';
+                tooltip.style.top = Math.max(90, Math.min(window.innerHeight - 120, e.clientY)) + 'px';
+                tooltip.classList.add('visible');
+            } else {
+                if (hoveredMesh && hoveredMesh.material && hoveredMesh.material.emissiveIntensity !== undefined) {
+                    hoveredMesh.material.emissiveIntensity = 0.28;
+                }
+                hoveredMesh = null;
+                tooltip.classList.remove('visible');
+                document.body.style.cursor = 'default';
+            }
+        });
+
+        // ============================================================
+        // 8. TẢI FILE CSV THẬT TRỰC TIẾP (CLIENT-SIDE MERGE)
+        // ============================================================
+        function parseCSV(file) {
+            return new Promise((resolve, reject) => {
+                Papa.parse(file, {
+                    header: true,
+                    dynamicTyping: true,
+                    skipEmptyLines: true,
+                    complete: res => resolve({ name: file.name, data: res.data }),
+                    error: err => reject(err)
+                });
+            });
+        }
+
+        async function handleCSVFiles(fileList) {
+            const files = Array.from(fileList).filter(f => f.name.toLowerCase().endsWith('.csv'));
+            if (files.length === 0) return showToast('Vui lòng chọn file định dạng .csv', 'error');
+
+            const fb = document.getElementById('upload-feedback');
+            fb.classList.remove('hidden');
+            fb.textContent = 'Đang phân tích và ghép dữ liệu CSV trên trình duyệt...';
+
+            try {
+                const parsed = await Promise.all(files.map(parseCSV));
+                let merged = [];
+
+                // Kiểm tra xem có phải 1 file đã ghép sẵn không
+                const preMerged = parsed.find(p => p.data[0] && ('revenue' in p.data[0] || 'price' in p.data[0]) && ('region' in p.data[0] || 'customer_state' in p.data[0]));
+                if (files.length === 1 && preMerged) {
+                    merged = preMerged.data.map(r => {
+                        const price = Number(r.revenue ?? r.price ?? 0);
+                        const freight = Number(r.freight_value ?? 0);
+                        const region = r.region || STATE_TO_REGION[r.customer_state] || 'Đông Nam';
+                        const ym = String(r.year_month || (r.order_purchase_timestamp || '').slice(0, 7) || '2018-01');
+                        return {
+                            price,
+                            revenue: price,
+                            freight_value: freight,
+                            freight_ratio: Number(r.freight_ratio ?? (price > 0 ? freight / price : 0)),
+                            delivery_days: Number(r.delivery_days ?? 10),
+                            is_late: Number(r.is_late ?? 0) ? 1 : 0,
+                            year_month: ym,
+                            price_segment: r.price_segment || getPriceSegment(price),
+                            region,
+                            customer_state: r.customer_state || 'SP'
+                        };
+                    }).filter(r => r.revenue > 0);
+                } else {
+                    // Ghép 3 file gốc: orders, items, customers
+                    const ordersP = parsed.find(p => p.data[0] && 'order_purchase_timestamp' in p.data[0]);
+                    const itemsP = parsed.find(p => p.data[0] && 'price' in p.data[0] && 'order_id' in p.data[0]);
+                    const custP = parsed.find(p => p.data[0] && 'customer_state' in p.data[0]);
+
+                    if (!ordersP || !itemsP || !custP) {
+                        fb.textContent = 'Cần đủ 3 file: orders, items, customers (hoặc 1 file đã ghép có cột revenue, region).';
+                        return showToast('Thiếu file CSV cần thiết để ghép bảng', 'error');
+                    }
+
+                    const orderMap = new Map();
+                    ordersP.data.forEach(o => orderMap.set(o.order_id, o));
+                    const custMap = new Map();
+                    custP.data.forEach(c => custMap.set(c.customer_id, c));
+
+                    itemsP.data.forEach(it => {
+                        const o = orderMap.get(it.order_id);
+                        if (!o) return;
+                        const c = custMap.get(o.customer_id) || {};
+                        const price = Number(it.price || 0);
+                        const freight = Number(it.freight_value || 0);
+                        if (price <= 0) return;
+
+                        const purch = o.order_purchase_timestamp ? new Date(o.order_purchase_timestamp) : null;
+                        const deliv = o.order_delivered_customer_date ? new Date(o.order_delivered_customer_date) : null;
+                        const est = o.order_estimated_delivery_date ? new Date(o.order_estimated_delivery_date) : null;
+                        const delivery_days = (purch && deliv && !isNaN(deliv - purch)) ? Math.max(1, (deliv - purch) / 86400000) : 10;
+                        const is_late = (deliv && est && deliv > est) ? 1 : 0;
+                        const ym = String(o.order_purchase_timestamp || '').slice(0, 7) || '2018-01';
+                        const st = c.customer_state || 'SP';
+                        const region = STATE_TO_REGION[st] || 'Đông Nam';
+
+                        merged.push({
+                            price,
+                            revenue: price,
+                            freight_value: freight,
+                            freight_ratio: freight / price,
+                            delivery_days,
+                            is_late,
+                            year_month: ym,
+                            price_segment: getPriceSegment(price),
+                            region,
+                            customer_state: st
+                        });
+                    });
+                }
+
+                if (merged.length === 0) throw new Error('Không có dòng dữ liệu hợp lệ.');
+
+                state.rawData = merged;
+                state.isRealData = true;
+                document.getElementById('data-status-dot').className = 'w-2 h-2 rounded-full bg-emerald-400 text-emerald-400 pulse-dot';
+                document.getElementById('data-status-text').textContent = `Đã tải dữ liệu thật: ${merged.length.toLocaleString('vi-VN')} dòng hàng hóa`;
+                document.getElementById('data-status-text').className = 'text-[11px] text-emerald-300 font-semibold';
+                document.getElementById('btn-reset-demo').classList.remove('hidden');
+                fb.textContent = `Thành công! Đã hiển thị ${merged.length.toLocaleString('vi-VN')} bản ghi.`;
+                applyFilters();
+                showToast(`Đã nạp ${merged.length.toLocaleString('vi-VN')} bản ghi thật vào không gian 3D!`, 'success');
+            } catch (err) {
+                console.error(err);
+                fb.textContent = 'Lỗi đọc file CSV: ' + err.message;
+                showToast('Không thể đọc file CSV', 'error');
+            }
+        }
+
+        // ============================================================
+        // 9. SỰ KIỆN GIAO DIỆN (UI EVENTS)
+        // ============================================================
+        document.querySelectorAll('[data-mode]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('[data-mode]').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                state.mode = btn.dataset.mode;
+                rebuildScene();
+            });
+        });
+
+        document.querySelectorAll('[data-metric]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('[data-metric]').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                state.metric = btn.dataset.metric;
+                rebuildScene();
+            });
+        });
+
+        document.querySelectorAll('.chip-late').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.chip-late').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                state.filterLate = btn.dataset.late;
+                applyFilters();
+            });
+        });
+
+        document.querySelectorAll('.chip-color').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.chip-color').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                state.colorMode = btn.dataset.colormode;
+                rebuildScene();
+            });
+        });
+
+        document.getElementById('filter-region').addEventListener('change', (e) => {
+            state.filterRegion = e.target.value;
+            applyFilters();
+        });
+
+        document.getElementById('filter-segment').addEventListener('change', (e) => {
+            state.filterSegment = e.target.value;
+            applyFilters();
+        });
+
+        // Điều khiển Camera
+        const btnAutoRotate = document.getElementById('btn-autorotate');
+        btnAutoRotate.addEventListener('click', () => {
+            state.autoRotate = !state.autoRotate;
+            controls.autoRotate = state.autoRotate;
+            btnAutoRotate.querySelector('span').textContent = `Tự xoay: ${state.autoRotate ? 'Bật' : 'Tắt'}`;
+            btnAutoRotate.classList.toggle('bg-sky-500/20', state.autoRotate);
+            btnAutoRotate.classList.toggle('text-sky-300', state.autoRotate);
+        });
+
+        document.getElementById('btn-reset-cam').addEventListener('click', () => {
+            camera.position.set(22, 18, 28);
+            controls.target.set(0, 2.5, 0);
+            controls.update();
+        });
+
+        // Đóng / Mở Panel
+        const panel = document.getElementById('control-panel');
+        document.getElementById('close-panel-btn').addEventListener('click', () => {
+            panel.classList.add('-translate-x-[120%]');
+        });
+        document.getElementById('toggle-panel-btn').addEventListener('click', () => {
+            panel.classList.toggle('-translate-x-[120%]');
+        });
+
+        // Kéo thả & chọn file CSV
+        const dropzone = document.getElementById('dropzone');
+        document.getElementById('csv-input').addEventListener('change', (e) => handleCSVFiles(e.target.files));
+        dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('dropzone-active'); });
+        dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dropzone-active'));
+        dropzone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropzone.classList.remove('dropzone-active');
+            handleCSVFiles(e.dataTransfer.files);
+        });
+
+        document.getElementById('btn-reset-demo').addEventListener('click', () => {
+            state.rawData = generateDemoData();
+            state.isRealData = false;
+            document.getElementById('data-status-dot').className = 'w-2 h-2 rounded-full bg-amber-400 text-amber-400 pulse-dot';
+            document.getElementById('data-status-text').textContent = 'Dữ liệu mô phỏng theo đúng schema Olist — hãy tải 3 file CSV thật để xem số liệu gốc';
+            document.getElementById('data-status-text').className = 'text-[11px] text-amber-200/90 font-medium';
+            document.getElementById('btn-reset-demo').classList.add('hidden');
+            document.getElementById('upload-feedback').classList.add('hidden');
+            applyFilters();
+            showToast('Đã quay lại dữ liệu mô phỏng Olist', 'info');
+        });
+
+        // Responsive Resize
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // ============================================================
+        // 10. VÒNG LẶP RENDER 60FPS
+        // ============================================================
+        const clock = new THREE.Clock();
+        function animate() {
+            requestAnimationFrame(animate);
+            const t = clock.getElapsedTime();
+
+            // Animation mọc mượt chiều cao cột
+            for (let i = 0; i < animatedTargets.length; i++) {
+                const item = animatedTargets[i];
+                const cur = item.mesh.scale.y;
+                if (Math.abs(item.targetScaleY - cur) > 0.005) {
+                    item.mesh.scale.y += (item.targetScaleY - cur) * 0.09;
+                }
+            }
+
+            // Hạt bụi trôi nhẹ
+            particles.rotation.y = t * 0.025;
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        // Khởi chạy ngay khi tải trang
+        window.onload = function () {
+            applyFilters();
+            animate();
+        };
+    })();
+    </script>
+</body>
+</html>
